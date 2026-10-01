@@ -5,6 +5,7 @@ import requests
 import openpyxl
 from openpyxl.styles import Font, Alignment, Border, Side
 import os
+import sys
 import time
 
 
@@ -128,6 +129,10 @@ class BilibiliFollowExport:
 
     def _login_in_browser(self):
         try:
+            if getattr(sys, "frozen", False):
+                browser_path = os.path.join(os.path.dirname(sys.executable), "ms-playwright")
+                os.environ["PLAYWRIGHT_BROWSERS_PATH"] = browser_path
+
             from playwright.sync_api import sync_playwright
 
             with sync_playwright() as playwright:

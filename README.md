@@ -9,7 +9,7 @@
 
   <a href="https://www.bigjackson.vip"><img src="https://trendshift.io/api/badge/trendshift/repositories/11432/yearly?language=Dart"></img></a>
   <a href="https://www.bigjackson.vip" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=68d824ea55ee4b07aba6fe1dd61ac939&claim_uid=J9Qu6aDd8LT1nU0"/></img></a>
-  
+
   <p>一个带 GUI 界面的 Python 工具，输入 B站 Cookie 即可获取当前账号的全部关注列表，并导出为格式化的 Excel 表格。</p>
 </div>
 
@@ -18,53 +18,38 @@
 - 支持在程序内弹出独立 B 站登录窗口，完成登录后自动获取 `SESSDATA`
 - 可直接获取当前账号的全部关注列表
 - 自动分页拉取全部关注列表
-- 导出为 `.xlsx` 文件，包含：序号、UID、用户名、个人空间链接
-- 导出的 Excel 带有表格样式（冻结首行、超链接、蓝底白字表头）
+- 导出 `.xlsx` 文件，包含序号、UID、用户名和个人空间链接
+- 导出的 Excel 带有冻结首行、超链接和蓝底白字表头
 
 ## 使用方法
 
-### 1. 安装依赖
+### 1. 使用发布版（无需安装 Python）
 
-在项目目录执行：
+将 `dist/BilibiliFollowExport` 文件夹整体复制或压缩后分发。用户解压后运行 `BilibiliFollowExport.exe` 即可，目标电脑不需要安装 Python。请勿只复制 EXE，文件夹中的 `_internal` 和 `ms-playwright` 都是运行所需文件。
 
-```bash
-pip install requests openpyxl playwright
-playwright install chromium
+发布版包含 Chromium，体积会比单独的 EXE 大。网页登录功能会使用随程序提供的浏览器，不需要用户另外安装 Playwright 或浏览器内核。
+
+### 2. 在 Windows 上构建发布版
+
+构建电脑需要安装 Python 3 并能够联网。在项目根目录运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-如果系统提示未安装浏览器内核，请重新执行最后一条命令。
+脚本会安装依赖、下载与 Playwright 版本匹配的 Chromium，并生成完整发布目录：`dist/BilibiliFollowExport/`。发布时分发整个文件夹。构建产物适用于与构建电脑相同架构的 Windows。
 
-### 2. 运行程序
+### 3. 从源码运行
 
 ```bash
+python -m pip install -r requirements.txt
+python -m playwright install chromium
 python bilibili_follow_export.py
-```
-
-### 3. 使用 EXE 版本
-
-项目已提供 Windows 单文件程序：`dist/BilibiliFollowExport.exe`。
-
-也可以自行重新打包：
-
-```bash
-pip install pyinstaller
-pyinstaller --noconfirm --clean --onefile --windowed --name BilibiliFollowExport --icon icon.ico bilibili_follow_export.py
-```
-
-打包完成后，EXE 文件位于 `dist/BilibiliFollowExport.exe`。
-
-EXE 中不包含 Playwright 的 Chromium 浏览器内核。首次在新电脑上使用「网页登录获取」功能时，请先安装 Python、Playwright 及浏览器内核：
-
-```bash
-pip install playwright
-playwright install chromium
 ```
 
 ### 4. 获取 Cookie
 
-点击右侧的「网页登录获取」按钮，程序会打开一个独立的 B 站登录窗口。用户在窗口中登录后，程序会自动读取 `SESSDATA`，填入输入框，并关闭该窗口。
-
-如果不想用登录窗口，也可以直接把 `SESSDATA` 手动粘贴到输入框中。
+点击「网页登录获取」按钮，在弹出的 B 站窗口中登录，程序会自动读取 `SESSDATA` 并填入输入框。也可以直接手动粘贴 `SESSDATA`。
 
 ### 5. 操作流程
 
@@ -73,8 +58,6 @@ playwright install chromium
 3. 获取完成后点击「导出 Excel」
 
 ### 6. 手动获取 Cookie（备用方案）
-
-如果登录窗口方式不适用，可按以下步骤手动获取：
 
 1. 浏览器打开 [bilibili.com](https://www.bilibili.com) 并登录
 2. 按 `F12` 打开开发者工具
