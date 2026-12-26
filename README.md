@@ -3,7 +3,7 @@
   <h1>Bilibili_follow_export</h1>
   <h2>B站关注列表导出工具</h2>
 
-  <img src="icon.ico" width=200></img>
+  <img src="bilibili.png" width=200></img>
 
   <a href="https://t.me/cnbigjackson"><img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white"></img></a>
 
