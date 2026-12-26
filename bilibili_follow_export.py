@@ -12,8 +12,8 @@ import time
 class BilibiliFollowExport:
     def __init__(self, root):
         self.root = root
-        self.root.title("B站关注列表导出工具")
-        self.root.geometry("640x560")
+        self.root.title("B站关注/粉丝/互关列表导出工具")
+        self.root.geometry("640x600")
         self.root.resizable(False, False)
 
         # API 相关
@@ -68,8 +68,19 @@ class BilibiliFollowExport:
         btn_frame = ttk.Frame(main_frame)
         btn_frame.pack(fill=tk.X, pady=(0, 8))
 
+        ttk.Label(btn_frame, text="列表类型:").pack(side=tk.LEFT, padx=(0, 6))
+        self.list_type_var = tk.StringVar(value="关注列表")
+        self.list_type_combo = ttk.Combobox(
+            btn_frame,
+            textvariable=self.list_type_var,
+            values=("关注列表", "粉丝列表", "互关列表"),
+            state="readonly",
+            width=12,
+        )
+        self.list_type_combo.pack(side=tk.LEFT, padx=(0, 8))
+
         self.fetch_btn = ttk.Button(
-            btn_frame, text="🚀 获取关注列表", command=self._start_fetch
+            btn_frame, text="🚀 获取列表", command=self._start_fetch
         )
         self.fetch_btn.pack(side=tk.LEFT, padx=(0, 8))
 
@@ -105,9 +116,9 @@ class BilibiliFollowExport:
         self.log_area.pack(fill=tk.BOTH, expand=True)
 
         # 数据缓存
-        self.follow_data = []  # [(uid, name), ...]
-        self.follow_total = 0
-        self.current_page = 0
+        self.list_data = []  # [(uid, name), ...]
+        self.list_total = 0
+        self.current_list_type = "关注列表"
         self.my_name = ""  # 当前用户昵称
         self.my_uid = ""  # 当前用户 UID
 
@@ -185,7 +196,7 @@ class BilibiliFollowExport:
     def _set_ui_busy(self, busy: bool):
         state = tk.DISABLED if busy else tk.NORMAL
         self.fetch_btn.configure(state=state)
-        self.export_btn.configure(state=state)
+        self.list_type_combo.configure(state=tk.DISABLED if busy else "readonly")
         if busy:
             self.progress.start(10)
             self.status_var.set("处理中…")
@@ -201,17 +212,18 @@ class BilibiliFollowExport:
             messagebox.showwarning("提示", "请先输入 SESSDATA Cookie")
             return
 
-        self.follow_data.clear()
-        self.follow_total = 0
-        self.current_page = 0
+        list_type = self.list_type_var.get()
+        self.list_data.clear()
+        self.list_total = 0
+        self.current_list_type = list_type
         self._log("=" * 50)
-        self._log("开始获取关注列表…")
+        self._log(f"开始获取{list_type}…")
         self._set_ui_busy(True)
         self.export_btn.configure(state=tk.DISABLED)
 
-        threading.Thread(target=self._fetch_all, daemon=True).start()
+        threading.Thread(target=self._fetch_all, args=(list_type,), daemon=True).start()
 
-    def _fetch_all(self):
+    def _fetch_all(self, list_type):
         try:
             # 设置 cookie
             self.session.cookies.set("SESSDATA", self.cookie_var.get().strip())
@@ -234,71 +246,104 @@ class BilibiliFollowExport:
             self.my_uid = str(my_uid)
             self._log(f"   ✅ 当前用户: {my_name} (UID: {my_uid})")
 
-            # Step 2: 分页获取关注列表
-            self._log("[2/2] 正在获取关注列表…")
+            # Step 2: 分页获取所选关系列表
+            endpoint_by_type = {
+                "关注列表": "followings",
+                "粉丝列表": "followers",
+                "互关列表": "friends",
+            }
+            endpoint = endpoint_by_type[list_type]
+            self._log(f"[2/2] 正在获取{list_type}…")
             page = 1
             ps = 50  # 每页 50 条
 
             while True:
                 self._log(f"   正在获取第 {page} 页…")
-                url = f"https://api.bilibili.com/x/relation/followings?vmid={my_uid}&pn={page}&ps={ps}&order=desc"
-                resp = self.session.get(url)
+                url = (
+                    f"https://api.bilibili.com/x/relation/{endpoint}"
+                    f"?vmid={my_uid}&pn={page}&ps={ps}&order=desc"
+                )
+                resp = self.session.get(url, timeout=30)
                 data = resp.json()
 
                 if data.get("code") != 0:
                     err_msg = data.get("message", "未知错误")
-                    self._log(f"❌ 获取第 {page} 页失败: {err_msg}")
-                    break
+                    raise RuntimeError(f"获取第 {page} 页{list_type}失败: {err_msg}")
 
                 page_data = data["data"]
                 total = page_data.get("total", 0)
-                follow_list = page_data.get("list", [])
+                page_list = page_data.get("list", [])
 
                 if page == 1:
-                    self.follow_total = total
-                    self._log(f"   共关注 {total} 人")
+                    self.list_total = total
+                    self._log(f"   共 {total} 条{list_type}")
 
-                for item in follow_list:
+                for item in page_list:
                     uid = item["mid"]
                     name = item["uname"]
-                    self.follow_data.append((uid, name))
+                    self.list_data.append((uid, name))
 
-                self._log(f"   第 {page} 页完成，已累计获取 {len(self.follow_data)} 条")
+                self._log(f"   第 {page} 页完成，已累计获取 {len(self.list_data)} 条")
 
                 # 判断是否还有下一页
-                if len(follow_list) < ps or len(self.follow_data) >= total:
+                if len(page_list) < ps or len(self.list_data) >= total:
                     break
                 page += 1
                 time.sleep(0.5)  # 礼貌延时，避免请求过快
 
-            self._log(f"\n🎉 全部获取完成！共 {len(self.follow_data)} 条关注")
+            if list_type == "粉丝列表" and len(self.list_data) < self.list_total:
+                warning_message = (
+                    f"B站接口报告共有 {self.list_total} 位粉丝，但本次只返回 "
+                    f"{len(self.list_data)} 位。当前接口最多提供前 1000 位，"
+                    "无法通过继续翻页获取剩余粉丝。"
+                )
+                self._log(f"\n⚠️ 获取不完整：{warning_message}")
+                self.root.after(
+                    0,
+                    lambda message=warning_message: messagebox.showwarning(
+                        "粉丝列表不完整", message
+                    ),
+                )
+            else:
+                self._log(f"\n🎉 获取完成！共获取 {len(self.list_data)} 条{list_type}")
 
             self.root.after(0, lambda: self._set_ui_busy(False))
-            if self.follow_data:
+            if self.list_data:
                 self.root.after(0, lambda: self.export_btn.configure(state=tk.NORMAL))
 
         except requests.RequestException as e:
             self._log(f"❌ 网络错误: {e}")
-            self.root.after(0, lambda: messagebox.showerror("网络错误", str(e)))
+            error_message = str(e)
+            self.root.after(0, lambda: messagebox.showerror("网络错误", error_message))
+            self.root.after(0, lambda: self._set_ui_busy(False))
+        except RuntimeError as e:
+            self._log(f"❌ 获取失败: {e}")
+            error_message = str(e)
+            self.root.after(
+                0, lambda: messagebox.showerror("获取失败", error_message)
+            )
             self.root.after(0, lambda: self._set_ui_busy(False))
         except Exception as e:
             self._log(f"❌ 未知错误: {e}")
-            self.root.after(0, lambda: messagebox.showerror("错误", str(e)))
+            error_message = str(e)
+            self.root.after(0, lambda: messagebox.showerror("错误", error_message))
             self.root.after(0, lambda: self._set_ui_busy(False))
 
     # ---------- 导出 Excel ----------
 
     def _export_excel(self):
-        if not self.follow_data:
-            messagebox.showinfo("提示", "没有数据可以导出，请先获取关注列表")
+        if not self.list_data:
+            messagebox.showinfo(
+                "提示", f"没有数据可以导出，请先获取{self.current_list_type}"
+            )
             return
 
         file_path = filedialog.asksaveasfilename(
             defaultextension=".xlsx",
             filetypes=[("Excel 文件", "*.xlsx")],
-            initialfile=f"{self.my_name}_{self.my_uid}的B站关注列表.xlsx"
+            initialfile=f"{self.my_name}_{self.my_uid}的B站{self.current_list_type}.xlsx"
             if self.my_name
-            else f"B站关注列表_{len(self.follow_data)}人.xlsx",
+            else f"B站{self.current_list_type}_{len(self.list_data)}人.xlsx",
         )
         if not file_path:
             return
@@ -312,7 +357,7 @@ class BilibiliFollowExport:
 
             wb = openpyxl.Workbook()
             ws = wb.active
-            ws.title = "关注列表"
+            ws.title = self.current_list_type
 
             # 表头样式
             header_font = Font(name="Microsoft YaHei", bold=True, size=11, color="FFFFFF")
@@ -340,7 +385,7 @@ class BilibiliFollowExport:
             data_font = Font(name="Microsoft YaHei", size=10)
             data_align = Alignment(horizontal="center", vertical="center")
 
-            for idx, (uid, name) in enumerate(self.follow_data, 1):
+            for idx, (uid, name) in enumerate(self.list_data, 1):
                 row = idx + 1
                 ws.cell(row=row, column=1, value=idx).font = data_font
                 ws.cell(row=row, column=1).alignment = data_align
@@ -378,7 +423,7 @@ class BilibiliFollowExport:
                 0,
                 lambda: messagebox.showinfo(
                     "导出成功",
-                    f"已导出 {len(self.follow_data)} 条关注到:\n{file_path}",
+                    f"已导出 {len(self.list_data)} 条{self.current_list_type}到:\n{file_path}",
                 ),
             )
         except Exception as e:

@@ -1,7 +1,7 @@
 <div align=center>
 
   <h1>Bilibili_follow_export</h1>
-  <h2>B站关注列表导出工具</h2>
+  <h2>B站关注、粉丝和互关列表导出工具</h2>
 
   <img src="bilibili.png" width=200></img>
 
@@ -10,14 +10,15 @@
   <a href="https://www.bigjackson.vip"><img src="https://trendshift.io/api/badge/trendshift/repositories/11432/yearly?language=Dart"></img></a>
   <a href="https://www.bigjackson.vip" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=68d824ea55ee4b07aba6fe1dd61ac939&claim_uid=J9Qu6aDd8LT1nU0"/></img></a>
 
-  <p>一个带 GUI 界面的 Python 工具，输入 B站 Cookie 即可获取当前账号的全部关注列表，并导出为格式化的 Excel 表格。</p>
+  <p>一个带 GUI 界面的 Python 工具，输入 B站 Cookie 即可获取当前账号的关注、粉丝或互关列表，并导出为格式化的 Excel 表格。</p>
 </div>
 
 ## 功能
 
 - 支持在程序内弹出独立 B 站登录窗口，完成登录后自动获取 `SESSDATA`
-- 可直接获取当前账号的全部关注列表
-- 自动分页拉取全部关注列表
+- 可选择获取当前账号的关注列表、粉丝列表或互关列表
+- 自动分页拉取所选列表；互关列表通过 B 站互关列表接口获取
+- 粉丝列表受 B 站接口限制，当前最多返回前 1000 位；若结果不完整会显示提示
 - 导出 `.xlsx` 文件，包含序号、UID、用户名和个人空间链接
 - 导出的 Excel 带有冻结首行、超链接和蓝底白字表头
 
@@ -54,7 +55,7 @@ python bilibili_follow_export.py
 ### 5. 操作流程
 
 1. 点击「网页登录获取」或手工填写 `SESSDATA`
-2. 点击「获取关注列表」
+2. 选择关注列表、粉丝列表或互关列表，然后点击「获取列表」
 3. 获取完成后点击「导出 Excel」
 
 ### 6. 手动获取 Cookie（备用方案）
